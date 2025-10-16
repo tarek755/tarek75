@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Get Result — Live Theme</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg1:#001219;--bg2:#001d3d;--accent:#00f5a0;--accent2:#ffd166}
+  html,body{height:100%;margin:0;font-family:"Poppins",sans-serif}
+  body{
+    display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(120deg,var(--bg1),#001530 40%, #011627 100%);
+    overflow:hidden;color:#e8fff4;
+  }
+
+  /* animated gradient blobs */
+  .bg {
+    position:fixed;inset:-30%;filter:blur(60px);z-index:0;pointer-events:none;
+    background:
+      radial-gradient(circle at 10% 20%, rgba(3,218,198,0.12), transparent 15%),
+      radial-gradient(circle at 80% 40%, rgba(255,209,102,0.12), transparent 15%),
+      radial-gradient(circle at 30% 80%, rgba(24,165,255,0.08), transparent 18%);
+    animation:move 12s linear infinite;
+  }
+  @keyframes move{
+    0%{transform:translate(0,0) scale(1)}
+    50%{transform:translate(8vw,-6vh) scale(1.05)}
+    100%{transform:translate(0,0) scale(1)}
+  }
+
+  .card{
+    position:relative;z-index:1;max-width:520px;width:94%;
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border:1px solid rgba(255,255,255,0.04); padding:22px; border-radius:14px;
+    box-shadow: 0 10px 40px rgba(2,8,23,0.6);
+  }
+
+  h1{margin:0 0 10px 0;color:#9fffe0;text-align:center;font-size:20px}
+  p.lead{margin:0 0 14px 0;color:#bfeee1;text-align:center;font-size:13px}
+
+  textarea{
+    width:100%;min-height:90px;border-radius:10px;padding:12px;font-size:15px;
+    background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.03);
+    color:#e6fff7;resize:vertical;outline:none;
+  }
+
+  .row{display:flex;gap:8px;margin-top:12px;align-items:center;flex-wrap:wrap;justify-content:center}
+  .btn{
+    border:0;padding:12px 20px;border-radius:999px;font-weight:700;cursor:pointer;
+    box-shadow:0 6px 18px rgba(0,0,0,0.45);
+  }
+  .get{background:linear-gradient(90deg,var(--accent),#00ffd0);color:#022; box-shadow:0 6px 40px rgba(0,245,160,0.14)}
+  .clear{background:transparent;border:1px solid rgba(255,255,255,0.06);color:#d8fff0}
+
+  .resultBox{
+    margin-top:18px;padding:18px;border-radius:12px;background:linear-gradient(180deg, rgba(255,255,255,0.015), rgba(255,255,255,0.01));
+    text-align:center;font-size:34px;font-weight:800;letter-spacing:1px;display:none;
+    min-height:64px;align-items:center;justify-content:center;display:flex;
+  }
+
+  .big{color:#00ffa8;text-shadow:0 0 30px rgba(0,255,168,0.12)}
+  .small{color:#ffd36b;text-shadow:0 0 30px rgba(255,211,107,0.12)}
+  .tie{color:#cfe7ff}
+
+  .hint{margin-top:10px;font-size:12px;color:#b9e9dd;text-align:center}
+  .disclaimer{margin-top:8px;font-size:12px;color:#9fbfb2;text-align:center}
+
+  /* small responsive */
+  @media (max-width:420px){ .resultBox{font-size:28px;padding:14px} textarea{min-height:80px} }
+</style>
+</head>
+<body>
+  <div class="bg" aria-hidden="true"></div>
+
+  <div class="card" role="main" aria-labelledby="title">
+    <h1 id="title">Get Result — Live Theme</h1>
+    <p class="lead">কমা/স্পেস যেভাবেই দিলেও ঠিকভাবে পড়বে — তারপর শুধু বড়/ছোট (BIG / SMALL / TIE) দেখাবে।</p>
+
+    <label style="font-size:13px;color:#bfeee1">সংখ্যা দিন (উদাহরণ):</label>
+    <textarea id="seq" placeholder="উদাহরণ: 2,7,6,2,3  অথবা 10940:2 10941:7"></textarea>
+
+    <div class="row">
+      <button class="btn get" id="btn">GET RESULT</button>
+      <button class="btn clear" id="clr">CLEAR</button>
+    </div>
+
+    <div id="result" class="resultBox" role="status" aria-live="polite"></div>
+    <div class="hint">(আপনি কেবল আগের ডেটা দেন; এটি ভবিষ্যদ্বাণী নয় — মাত্র ডেটার উপর ভিত্তি করে কোনটা বেশি সেটাই দেখায়)</div>
+    <div class="disclaimer">Developed for educational/demo use only.</div>
+  </div>
+
+<script>
+  const txt = id=>document.getElementById(id);
+  function parseSeq(text){
+    if(!text) return [];
+    // split on commas or whitespace
+    const parts = text.split(/[,\u00A0\s]+/).map(s=>s.trim()).filter(s=>s!=='');
+    const nums=[];
+    for(const p of parts){
+      // if format like "10940:2" prefer after colon
+      if(p.includes(':')){
+        const after = p.split(':').pop().trim();
+        const n = parseInt(after);
+        if(!isNaN(n) && n>=0 && n<=9){ nums.push(n); continue; }
+      }
+      // find any digit groups
+      const m = p.match(/\d+/);
+      if(!m) continue;
+      // if multiple digits present, use the last digit (user may paste 27623 we want 2,7,6,2,3 - but here fallback to last digit)
+      // Better heuristic: if token length>1 and user included no commas, try split into single digits
+      if(m[0].length > 1 && !p.includes(',')){
+        // split each char
+        for(const ch of m[0]){
+          const d = parseInt(ch);
+          if(!isNaN(d)) nums.push(d);
+        }
+      } else {
+        const digits = m[0];
+        const last = digits[digits.length-1];
+        const d = parseInt(last);
+        if(!isNaN(d) && d>=0 && d<=9) nums.push(d);
+      }
+    }
+    return nums;
+  }
+
+  function decide(nums){
+    let big=0, small=0;
+    for(const n of nums){ if(n>=5) big++; else small++; }
+    if(big>small) return 'BIG';
+    if(small>big) return 'SMALL';
+    return 'TIE';
+  }
+
+  txt('btn').addEventListener('click', ()=>{
+    const raw = txt('seq').value || '';
+    const nums = parseSeq(raw);
+    if(nums.length===0){
+      alert('কোনো বৈধ সংখ্যা পাওয়া যায়নি — 0–9 সংখ্যা কমা দিয়ে বা স্পেস সহ দিন (উদা: 2,7,6,2,3)।');
+      txt('result').style.display='none';
+      return;
+    }
+    const out = decide(nums);
+    const box = txt('result');
+    box.style.display = 'flex';
+    box.className = 'resultBox ' + (out==='BIG'?'big':(out==='SMALL'?'small':'tie'));
+    box.textContent = out;
+  });
+
+  txt('clr').addEventListener('click', ()=>{
+    txt('seq').value='';
+    txt('result').style.display='none';
+  });
+
+  // auto-run when paste
+  txt('seq').addEventListener('paste', ()=>setTimeout(()=>{ if(txt('seq').value.trim()) txt('btn').click(); },80));
+</script>
+</body>
+</html>
